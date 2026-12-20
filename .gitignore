@@ -1,0 +1,4 @@
+ios-app/node_modules/
+ios-app/ios/
+ios-app/package-lock.json
+*.p8

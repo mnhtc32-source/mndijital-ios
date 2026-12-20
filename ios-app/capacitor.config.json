@@ -1,0 +1,15 @@
+{
+  "appId": "com.mndijital.online",
+  "appName": "MNDİJİTAL Online",
+  "webDir": "www",
+  "server": {
+    "url": "https://mnd.byangelstudyo.com",
+    "allowNavigation": ["mnd.byangelstudyo.com"],
+    "errorPath": "hata.html"
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true,
+    "contentInset": "always",
+    "backgroundColor": "#EEF2F5"
+  }
+}

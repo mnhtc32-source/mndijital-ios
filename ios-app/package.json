@@ -1,0 +1,14 @@
+{
+  "name": "mndijital-online-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MNDİJİTAL Online iPhone kabuğu (Android apk/ klasöründen ayrıdır).",
+  "dependencies": {
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/ios": "^6.0.0",
+    "@capacitor/share": "^6.0.0"
+  }
+}

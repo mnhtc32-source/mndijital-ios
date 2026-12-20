@@ -1,0 +1,76 @@
+name: iPhone TestFlight (Online)
+
+# MNDİJİTAL Online iPhone uygulamasını derleyip App Store Connect'e (TestFlight) yükler. Android iş akışından ayrıdır.
+# Gerekli gizli anahtarlar (Settings > Secrets and variables > Actions): APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-deneme]
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Anahtarları kontrol et (yoksa yalnız deneme derlemesi yapılır)
+        id: anahtar
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          eksik=""
+          for v in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do
+            if [ -z "${!v}" ]; then eksik="$eksik $v"; fi
+          done
+          if [ -n "$eksik" ]; then
+            echo "::warning::Apple anahtarları eksik ($eksik). Yalnız derleme denenecek, TestFlight'a yükleme YOK."
+          else
+            printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/asc.p8"
+            echo "var=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Capacitor kur ve iPhone projesini üret
+        working-directory: ios-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add ios
+          npx cap sync ios
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pillow
+          RUN_NUMBER=${{ github.run_number }} "$RUNNER_TEMP/py/bin/python" patch-ios.py
+
+      - name: Derle
+        working-directory: ios-app/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive
+
+      - name: İmzala ve TestFlight'a yükle
+        if: steps.anahtar.outputs.var == '1'
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
